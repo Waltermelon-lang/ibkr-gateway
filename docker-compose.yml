@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  ibkr-gateway-app:
+    build: .
+    container_name: ibkr-gateway-app
+    environment:
+      - NODE_ENV=production
+      - IBKR_GATEWAY_HOST=${IBKR_GATEWAY_HOST:-host.docker.internal}
+      - IBKR_GATEWAY_PORT=${IBKR_GATEWAY_PORT:-4001}
+      - IBKR_CLIENT_ID=${IBKR_CLIENT_ID:-1}
+      - DB_HOST=${DB_HOST:-postgres}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_NAME=${DB_NAME:-ibkr_data}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-postgres}
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+    networks:
+      - ibkr-network
+    # Use host network mode if IBKR Gateway is on the host machine
+    # network_mode: "host"  # Uncomment if needed
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Allows access to host machine
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ibkr-postgres
+    environment:
+      - POSTGRES_DB=${DB_NAME:-ibkr_data}
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - ibkr-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  ibkr-network:
+    driver: bridge
+
